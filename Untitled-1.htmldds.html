@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STUFFITT - Stuff It. Snap It. Share It.</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Pacifico&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Export Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <style>
+        /* --- CSS VARIABLES & THEME --- */
+        :root {
+            --primary: #b46a3c; /* Warm Caramel */
+            --primary-light: #dcb697;
+            --secondary: #f4a261; /* Mustard/Gold */
+            --bg-color: #faf5eb; /* Cream/Beige */
+            --card-bg: #ffffff;
+            --text-dark: #2d2d2d;
+            --text-light: #666666;
+            --font-main: 'Outfit', sans-serif;
+            --font-accent: 'Pacifico', cursive;
+            --radius: 20px;
+            --shadow: 0 10px 30px rgba(180, 106, 60, 0.08);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; outline: none; }
+
+        /* Default Body Style (Normal Website Mode) */
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg-color);
+            color: var(--text-dark);
+            overflow-x: hidden;
+            transition: all 0.3s ease;
+            padding-left: 0; /* Normal view */
+            padding-right: 0; /* Normal view */
+        }
+
+        /* Edit Mode Style (Only When Logged In) */
+        body.edit-mode {
+            padding-left: 260px; 
+            padding-right: 260px;
+        }
+
+        /* --- EDITOR UI STYLES (Hidden by Default) --- */
+        .editor-ui {
+            position: fixed;
+            top: 0; bottom: 0;
+            width: 260px;
+            background: #1e1e1e;
+            color: #eee;
+            z-index: 10000;
+            padding: 20px;
+            overflow-y: auto;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            /* Hidden initially */
+            transform: translateX(-100%);
+        }
+
+        .editor-right { 
+            right: 0; 
+            border-left: 1px solid #333;
+            transform: translateX(100%); /* Hidden initially */
+        }
+        
+        .editor-left {
+            left: 0;
+            transform: translateX(-100%); /* Hidden initially */
+        }
+
+        /* Visible in Edit Mode */
+        body.edit-mode .editor-left { transform: translateX(0); }
+        body.edit-mode .editor-right { transform: translateX(0); }
+
+        /* Editor Controls */
+        .tool-btn {
+            background: #333; color: white; border: none;
+            padding: 12px; border-radius: 8px; cursor: pointer;
+            text-align: left; width: 100%; margin-bottom: 8px;
+            font-size: 14px; display: flex; align-items: center; gap: 10px;
+            transition: 0.2s;
+        }
+        .tool-btn:hover { background: #444; }
+        .tool-btn i { width: 20px; text-align: center; color: var(--secondary); }
+        .tool-btn.primary { background: var(--primary); font-weight: bold; text-align: center; justify-content: center; margin-top: auto; }
+        .tool-btn.danger { background: #8b3131; }
+        .tool-btn.action { background: #444; border: 1px solid #555; justify-content: center; }
+        .tool-btn.deploy { background: #24292e; border: 1px solid #444; justify-content: center; font-weight: 600; }
+        
+        /* Small Toolbar Buttons */
+        .fmt-btn-group { display: flex; gap: 5px; margin-bottom: 10px; }
+        .fmt-btn {
+            background: #444; color: #fff; border: 1px solid #555;
+            border-radius: 4px; width: 100%; padding: 8px 0; cursor: pointer;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .fmt-btn:hover { background: #555; }
+        .fmt-btn:active { background: var(--primary); border-color: var(--primary); }
+
+        /* AI Buttons */
+        .tool-btn.ai {
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            border: none;
+            box-shadow: 0 4px 10px rgba(106, 17, 203, 0.3);
+        }
+        .tool-btn.ai:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(106, 17, 203, 0.5);
+        }
+        /* Image Gen Button specific */
+        .tool-btn.ai-img {
+            background: linear-gradient(135deg, #ff9966 0%, #ff5e62 100%);
+        }
+
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; font-size: 12px; margin-bottom: 5px; color: #aaa; }
+        .input-group input[type="color"] { width: 100%; height: 40px; border: none; cursor: pointer; background: transparent; }
+        .input-group select { width: 100%; padding: 8px; background: #333; color: white; border: 1px solid #444; border-radius: 4px; }
+
+        /* Editable Highlights */
+        /* Only show highlights when in edit mode */
+        body.edit-mode [contenteditable="true"]:hover { 
+            outline: 2px dashed var(--primary); 
+            cursor: text; 
+            background: rgba(180, 106, 60, 0.05); 
+        }
+        
+        .editable-img-wrapper { position: relative; display: inline-block; }
+        
+        /* Only show "Select Image" overlay in edit mode */
+        body.edit-mode .editable-img-wrapper:hover::after {
+            content: "Select Image";
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.7); color: white; padding: 5px 10px;
+            border-radius: 4px; font-size: 12px; pointer-events: none;
+        }
+        
+        /* Make selection VERY obvious with orange border and shadow - ONLY in edit mode */
+        body.edit-mode .selected-element { 
+            outline: 4px solid #f4a261 !important; 
+            box-shadow: 0 0 15px rgba(244, 162, 97, 0.5) !important;
+            position: relative; 
+            z-index: 10;
+        }
+
+        /* Modals (Login, Delete, AI Gen, Deploy) */
+        .modal-overlay {
+            display: none; 
+            position: fixed; 
+            top: 0; left: 0; 
+            width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.85); 
+            z-index: 20000; 
+            justify-content: center; 
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+        .modal-box {
+            background: white; 
+            padding: 30px; 
+            border-radius: 16px; 
+            text-align: center; 
+            width: 90%;
+            max-width: 450px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            animation: slideUp 0.3s ease;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .modal-input, .modal-textarea {
+            width: 100%; padding: 12px; margin: 10px 0; 
+            border: 2px solid #eee; border-radius: 8px; 
+            font-size: 16px; outline: none; font-family: inherit;
+        }
+        .modal-textarea { resize: vertical; min-height: 80px; }
+        .modal-input:focus, .modal-textarea:focus { border-color: var(--primary); }
+        
+        .modal-btn {
+            background: var(--primary); color: white; 
+            border: none; padding: 12px; width: 100%; 
+            border-radius: 8px; font-weight: bold; cursor: pointer;
+            font-size: 16px; margin-top: 10px;
+        }
+        .modal-btn.danger { background: #c0392b; }
+        .modal-btn.secondary { background: #ddd; color: #333; }
+
+        /* Image Reference Preview in Modal */
+        #ref-img-preview {
+            width: 100%; height: 150px; object-fit: cover;
+            border-radius: 8px; margin: 10px 0; border: 2px dashed #ccc;
+            display: none;
+        }
+        #ref-img-preview.active { display: block; }
+        
+        /* Deployment Instructions */
+        .deploy-step { text-align: left; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .deploy-step h4 { margin-bottom: 5px; color: var(--primary); }
+        .deploy-step p { font-size: 13px; color: #555; line-height: 1.4; }
+        .deploy-step code { background: #f4f4f4; padding: 2px 5px; border-radius: 3px; font-family: monospace; font-size: 12px; }
+
+        /* Loading Spinner */
+        .spinner {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 8px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* --- MAIN WEBSITE STYLES --- */
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; position: relative; }
+        
+        /* Header */
+        header { padding: 20px 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; }
+        .brand-wrapper { display: flex; align-items: center; gap: 15px; }
+        .logo-img { width: 50px; height: 50px; object-fit: contain; border-radius: 10px; }
+        .brand { font-size: 32px; font-weight: 900; color: var(--primary); letter-spacing: -1px; }
+        .brand span { color: var(--text-dark); }
+        
+        /* Nav Links */
+        .nav-right { display: flex; align-items: center; gap: 30px; }
+        .nav-links { display: flex; gap: 25px; align-items: center; }
+        .nav-item { text-decoration: none; color: var(--text-dark); font-weight: 600; font-size: 16px; transition: color 0.3s; }
+        .nav-item:hover { color: var(--primary); }
+        
+        .nav-btn { 
+            background: var(--primary); color: white; padding: 10px 25px; 
+            border-radius: 50px; text-decoration: none; font-weight: 600; 
+            box-shadow: 0 5px 15px rgba(180, 106, 60, 0.3); transition: 0.3s;
+            white-space: nowrap;
+        }
+        .nav-btn:hover { transform: translateY(-2px); }
+
+        /* Hero */
+        .hero { 
+            display: flex; align-items: center; gap: 50px; padding: 60px 0 80px; 
+            min-height: 80vh;
+        }
+        .hero-content { flex: 1; }
+        .hero h1 { 
+            font-size: clamp(48px, 5vw, 72px); line-height: 1.1; margin-bottom: 20px; 
+            color: var(--text-dark);
+        }
+        .hero p { font-size: 20px; color: var(--text-light); margin-bottom: 30px; max-width: 500px; }
+        .hero-img { flex: 1; position: relative; }
+        .hero-img img { 
+            width: 100%; border-radius: var(--radius); 
+            box-shadow: var(--shadow); transform: rotate(-2deg); transition: 0.3s;
+        }
+        .hero-img:hover img { transform: rotate(0deg) scale(1.02); }
+        
+        .btn-group { display: flex; gap: 15px; }
+        .btn-outline { 
+            border: 2px solid var(--text-dark); color: var(--text-dark); background: transparent;
+            padding: 10px 25px; border-radius: 50px; text-decoration: none; font-weight: 600;
+        }
+
+        /* Sections */
+        section { padding: 80px 0; }
+        .section-header { text-align: center; margin-bottom: 60px; }
+        .tagline { 
+            font-family: var(--font-accent); color: var(--primary); font-size: 28px; 
+            margin-bottom: 10px; display: block;
+        }
+        .section-title { font-size: 42px; font-weight: 800; color: var(--text-dark); }
+
+        /* Menu Grid */
+        .menu-category { margin-bottom: 60px; }
+        .category-title { 
+            font-size: 28px; font-weight: 700; margin-bottom: 25px; 
+            border-left: 5px solid var(--primary); padding-left: 15px;
+            color: var(--text-dark);
+        }
+        
+        .grid { 
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); 
+            gap: 30px; 
+        }
+        
+        .card {
+            background: var(--card-bg); border-radius: var(--radius);
+            overflow: hidden; box-shadow: 0 5px 20px rgba(0,0,0,0.05);
+            transition: all 0.3s ease; border: 1px solid rgba(0,0,0,0.05);
+            display: flex; flex-direction: column;
+        }
+        .card:hover { transform: translateY(-8px); box-shadow: var(--shadow); }
+        .card-img { height: 180px; width: 100%; object-fit: cover; background: #eee; }
+        .card-body { padding: 20px; flex-grow: 1; display: flex; flex-direction: column; }
+        .card-title { font-size: 18px; font-weight: 700; margin-bottom: 5px; display: flex; justify-content: space-between; }
+        .price { color: var(--primary); font-weight: 800; }
+        .card-desc { font-size: 14px; color: #888; margin-bottom: 15px; line-height: 1.4; }
+        .add-btn { 
+            margin-top: auto; background: #f8f8f8; border: none; padding: 8px; 
+            width: 100%; border-radius: 8px; font-weight: 600; color: var(--text-dark); cursor: pointer;
+            transition: 0.2s;
+        }
+        .add-btn:hover { background: var(--primary); color: white; }
+
+        /* Gallery */
+        .gallery-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
+        .gallery-item { height: 250px; border-radius: var(--radius); overflow: hidden; position: relative; }
+        .gallery-item img { width: 100%; height: 100%; object-fit: cover; transition: 0.5s; }
+        .gallery-item:hover img { transform: scale(1.1); }
+
+        /* About */
+        .about-box {
+            background: white; padding: 60px; border-radius: var(--radius);
+            text-align: center; box-shadow: var(--shadow); max-width: 900px; margin: 0 auto;
+        }
+        .owners-line { margin-top: 20px; font-weight: 700; color: var(--primary); font-size: 18px; }
+
+        /* Contact */
+        .contact-wrapper { display: grid; grid-template-columns: 1fr 1.5fr; gap: 50px; background: white; padding: 50px; border-radius: var(--radius); box-shadow: var(--shadow); }
+        .contact-info h3 { font-size: 24px; margin-bottom: 20px; }
+        .info-item { display: flex; gap: 15px; margin-bottom: 20px; align-items: center; }
+        .info-icon { width: 40px; height: 40px; background: var(--bg-color); display: flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--primary); }
+        
+        .form-group { margin-bottom: 20px; }
+        .form-control { width: 100%; padding: 15px; border: 2px solid #eee; border-radius: 10px; font-family: inherit; transition: 0.3s; }
+        .form-control:focus { border-color: var(--primary); }
+
+        /* Footer */
+        footer { background: #222; color: white; padding: 60px 0; text-align: center; margin-top: 100px; }
+        .footer-logo { font-size: 36px; font-weight: 900; margin-bottom: 20px; color: var(--primary); display: inline-block; }
+        .socials { display: flex; justify-content: center; gap: 20px; margin-bottom: 30px; }
+        .social-link { 
+            width: 40px; height: 40px; background: rgba(255,255,255,0.1); 
+            display: flex; align-items: center; justify-content: center; 
+            border-radius: 50%; color: white; text-decoration: none; transition: 0.3s; 
+            cursor: pointer;
+        }
+        .social-link:hover { background: var(--primary); }
+
+        /* Mobile Responsive */
+        @media (max-width: 900px) {
+            body.edit-mode { padding: 0 0 0 0; padding-top: 60px; }
+            /* In Edit Mode on Mobile, hide sidebars by default? Or show them?
+               Usually on mobile, sidebars take full screen.
+               For "Normal Website" look, we want sidebars hidden if not in edit mode.
+            */
+            
+            body:not(.edit-mode) .editor-ui { display: none; } 
+            body:not(.edit-mode) #mobile-bar { display: none; }
+            
+            body.edit-mode .editor-left { display: flex; width: 100%; height: 300px; top: auto; bottom: 0; transform: none; z-index: 10002; }
+            body.edit-mode .editor-right { display: none; } /* Hide styling panel on mobile to save space/complexity */
+
+            .hero { flex-direction: column; text-align: center; padding-top: 40px; }
+            .btn-group { justify-content: center; }
+            .contact-wrapper { grid-template-columns: 1fr; }
+            .gallery-grid { grid-template-columns: repeat(2, 1fr); }
+            
+            /* Nav Adjust for mobile */
+            header { flex-direction: column; }
+            .nav-right { flex-direction: column; width: 100%; }
+            .nav-links { flex-direction: column; gap: 15px; width: 100%; }
+            
+            #mobile-bar { display: none; position: fixed; top: 0; left: 0; width: 100%; background: #111; color: white; z-index: 10001; padding: 10px; justify-content: space-between; align-items: center; }
+            body.edit-mode #mobile-bar { display: flex; }
+        }
+        @media (min-width: 901px) {
+            #mobile-bar { display: none; }
+        }
+        
+        [contenteditable]:empty:before {
+            content: attr(placeholder);
+            color: #aaa;
+            display: block; /* For Firefox */
+        }
+    </style>
+</head>
+<body>
+
+    <!-- LOGIN MODAL -->
+    <div id="login-modal" class="modal-overlay">
+        <div class="modal-box">
+            <h3 style="color:var(--primary); margin-bottom:5px;">Admin Access</h3>
+            <p style="color:#666; font-size:14px; margin-bottom:20px;">Enter password to edit website</p>
+            <input type="password" id="admin-pass" class="modal-input" placeholder="Enter Password">
+            <button onclick="checkLogin()" class="modal-btn">Login to Editor</button>
+            <button onclick="closeModal('login-modal')" style="margin-top:15px; background:none; border:none; color:#999; cursor:pointer;">Cancel</button>
+        </div>
+    </div>
+
+    <!-- DELETE CONFIRM MODAL -->
+    <div id="delete-modal" class="modal-overlay">
+        <div class="modal-box">
+            <h3 style="color:#c0392b; margin-bottom:10px;">Delete Element?</h3>
+            <p style="color:#666; font-size:14px; margin-bottom:20px;">Are you sure you want to remove this selected section/item? This cannot be undone.</p>
+            <button onclick="confirmDelete()" class="modal-btn danger">Yes, Delete It</button>
+            <button onclick="closeModal('delete-modal')" style="margin-top:15px; background:none; border:none; color:#999; cursor:pointer;">Cancel</button>
+        </div>
+    </div>
+
+    <!-- AI IMAGE GEN MODAL -->
+    <div id="ai-image-modal" class="modal-overlay">
+        <div class="modal-box">
+            <h3 style="color:var(--primary); margin-bottom:5px;">Generate AI Image</h3>
+            <p style="color:#666; font-size:12px; margin-bottom:15px;">Describe the food image you want to create.</p>
+            
+            <div style="text-align:left; margin-bottom:5px; font-size:12px; color:#555; font-weight:bold;">Reference (Optional):</div>
+            <img id="ref-img-preview" alt="Reference Preview">
+            <input type="file" id="ref-img-upload" accept="image/*" style="display:none;" onchange="handleRefUpload(this)">
+            <button class="modal-btn secondary" onclick="document.getElementById('ref-img-upload').click()" style="padding:8px; font-size:13px; margin-top:0;">
+                <i class="fas fa-image"></i> Upload Reference Image
+            </button>
+
+            <div style="text-align:left; margin-top:15px; font-size:12px; color:#555; font-weight:bold;">Prompt:</div>
+            <textarea id="ai-img-prompt" class="modal-textarea" placeholder="e.g. Delicious spicy chicken burger with cheese, professional food photography, 4k"></textarea>
+            
+            <button id="btn-start-gen" onclick="confirmGenerateImage()" class="modal-btn ai-img">
+                ✨ Generate
+            </button>
+            <button onclick="closeModal('ai-image-modal')" style="margin-top:15px; background:none; border:none; color:#999; cursor:pointer;">Cancel</button>
+        </div>
+    </div>
+
+    <!-- DEPLOY MODAL -->
+    <div id="deploy-modal" class="modal-overlay">
+        <div class="modal-box">
+            <h3 style="color:var(--primary); margin-bottom:10px;"><i class="fab fa-github"></i> GitHub & Hostinger Guide</h3>
+            
+            <div class="deploy-step">
+                <h4>1. Export Website</h4>
+                <p>Click the "Export Website" button. A ZIP file containing <code>index.html</code> and <code>README.md</code> will download.</p>
+            </div>
+            
+            <div class="deploy-step">
+                <h4>2. Upload to GitHub</h4>
+                <p>Create a new Repository on GitHub. Upload the exported <code>index.html</code> file to it.</p>
+            </div>
+
+            <div class="deploy-step">
+                <h4>3. Connect Hostinger</h4>
+                <p>In Hostinger Panel > Advanced > <b>Git Deployment</b>.</p>
+                <p>Paste your GitHub Repo URL (e.g. <code>https://github.com/user/repo.git</code>).</p>
+                <p>Branch: <code>main</code>. Click Deploy.</p>
+            </div>
+
+            <button onclick="closeModal('deploy-modal')" class="modal-btn">Got it</button>
+        </div>
+    </div>
+
+    <!-- MOBILE TOP BAR (Visible only on small screens IN EDIT MODE) -->
+    <div id="mobile-bar">
+        <span>STUFFITT Editor</span>
+        <button onclick="togglePreview()" style="background:var(--primary); border:none; color:white; padding:5px 10px; border-radius:4px;">Preview</button>
+    </div>
+
+    <!-- LEFT TOOLBAR: ACTIONS -->
+    <aside class="editor-ui editor-left">
+        <div style="text-align: center; margin-bottom: 10px;">
+            <h2 style="color: var(--primary);">STUFFITT</h2>
+            <small>Builder</small>
+        </div>
+
+        <!-- AI Tools -->
+        <div style="margin-bottom: 20px; border-bottom: 1px solid #333; padding-bottom: 20px;">
+            <h3 style="font-size: 12px; color: #aaa; margin-bottom: 10px; letter-spacing:1px;">AI ASSISTANT</h3>
+            <button class="tool-btn ai" id="btn-rewrite" onclick="magicRewrite()">
+                <i class="fas fa-wand-magic-sparkles"></i> Magic Rewrite
+            </button>
+            <button class="tool-btn ai" id="btn-desc" onclick="suggestDescription()">
+                <i class="fas fa-utensils"></i> Auto Description
+            </button>
+            <!-- IMAGE GEN BUTTON -->
+            <button class="tool-btn ai ai-img" onclick="openImageGenModal()">
+                <i class="fas fa-palette"></i> Generate Image
+            </button>
+        </div>
+
+        <!-- History Buttons -->
+        <div style="margin-bottom: 20px; border-bottom: 1px solid #333; padding-bottom: 20px;">
+            <h3 style="font-size: 12px; color: #888; margin-bottom: 10px;">History</h3>
+            <div style="display: flex; gap: 10px;">
+                <button class="tool-btn action" onclick="undo()" title="Undo">
+                    <i class="fas fa-undo"></i> Undo
+                </button>
+                <button class="tool-btn action" onclick="redo()" title="Redo">
+                    <i class="fas fa-redo"></i> Redo
+                </button>
+            </div>
+        </div>
+        
+        <div>
+            <h3>Content Actions</h3>
+            <button class="tool-btn" onclick="addSection()">
+                <i class="fas fa-plus-circle"></i> Add New Section
+            </button>
+            <button class="tool-btn" onclick="addMenuItem()">
+                <i class="fas fa-hamburger"></i> Add Menu Item
+            </button>
+            
+            <h3 style="font-size: 12px; color: #888; margin-top:15px; margin-bottom: 5px;">Selection</h3>
+            <button class="tool-btn" onclick="uploadImageManual()">
+                <i class="fas fa-folder-open"></i> Upload Image
+            </button>
+            <button class="tool-btn danger" onclick="deleteSelected()">
+                <i class="fas fa-trash"></i> Delete Selected
+            </button>
+        </div>
+
+        <div>
+            <h3>Move Blocks</h3>
+            <button class="tool-btn" onclick="moveUp()">
+                <i class="fas fa-arrow-up"></i> Move Up
+            </button>
+            <button class="tool-btn" onclick="moveDown()">
+                <i class="fas fa-arrow-down"></i> Move Down
+            </button>
+        </div>
+
+        <!-- DEPLOY HELP BTN -->
+        <div style="margin-top: 15px; border-top: 1px solid #333; padding-top: 15px;">
+             <button class="tool-btn deploy" onclick="openDeployModal()">
+                <i class="fas fa-cloud-upload-alt"></i> ☁️ Deploy Guide
+            </button>
+        </div>
+
+        <div style="margin-top: auto;">
+            <button class="tool-btn primary" onclick="exportWebsite()">
+                <i class="fas fa-download"></i> Export Website
+            </button>
+            <p style="font-size: 10px; color: #777; margin-top: 8px; text-align: center;">Generates index.html zip</p>
+        </div>
+    </aside>
+
+    <!-- RIGHT PANEL: STYLING -->
+    <aside class="editor-ui editor-right">
+        <button class="tool-btn" onclick="togglePreview()" style="text-align: center; justify-content: center; background: #444; margin-bottom: 20px;">
+            <i class="fas fa-eye"></i> Toggle Preview
+        </button>
+
+        <!-- NEW TEXT FORMATTING TOOLS -->
+        <div id="text-tools" style="border-bottom: 1px solid #333; padding-bottom: 20px; margin-bottom: 20px;">
+            <h3 style="font-size: 12px; color: #888; margin-bottom: 10px; letter-spacing:1px;">TEXT FORMATTING</h3>
+            <div class="fmt-btn-group">
+                <button class="fmt-btn" onmousedown="event.preventDefault(); formatText('bold')" title="Bold"><i class="fas fa-bold"></i></button>
+                <button class="fmt-btn" onmousedown="event.preventDefault(); formatText('italic')" title="Italic"><i class="fas fa-italic"></i></button>
+                <button class="fmt-btn" onmousedown="event.preventDefault(); formatText('underline')" title="Underline"><i class="fas fa-underline"></i></button>
+            </div>
+            <div class="fmt-btn-group">
+                <button class="fmt-btn" onmousedown="event.preventDefault(); formatText('justifyLeft')" title="Align Left"><i class="fas fa-align-left"></i></button>
+                <button class="fmt-btn" onmousedown="event.preventDefault(); formatText('justifyCenter')" title="Align Center"><i class="fas fa-align-center"></i></button>
+                <button class="fmt-btn" onmousedown="event.preventDefault(); formatText('justifyRight')" title="Align Right"><i class="fas fa-align-right"></i></button>
+            </div>
+        </div>
+
+        <div>
+            <h3>Global Colors</h3>
+            <div class="input-group">
+                <label>Primary Color</label>
+                <input type="color" id="color-primary" value="#b46a3c">
+            </div>
+            <div class="input-group">
+                <label>Secondary Color</label>
+                <input type="color" id="color-secondary" value="#f4a261">
+            </div>
+            <div class="input-group">
+                <label>Background Color</label>
+                <input type="color" id="color-bg" value="#faf5eb">
+            </div>
+        </div>
+
+        <div>
+            <h3>Typography</h3>
+            <div class="input-group">
+                <label>Heading Font</label>
+                <select id="font-select" onchange="changeFont(this.value)">
+                    <option value="'Outfit', sans-serif">Modern (Outfit)</option>
+                    <option value="'Playfair Display', serif">Elegant (Playfair)</option>
+                    <option value="'Verdana', sans-serif">Simple (Verdana)</option>
+                </select>
+            </div>
+        </div>
+        
+        <div>
+            <h3>Selected Element</h3>
+            <p id="selection-status" style="font-size: 11px; color: #666;">No element selected</p>
+        </div>
+    </aside>
+
+    <!-- MAIN WEBSITE CONTENT -->
+    <main id="canvas">
+        
+        <!-- Navigation -->
+        <div class="container">
+            <header class="selectable-section">
+                <div class="brand-wrapper">
+                    <div class="editable-img-wrapper">
+                        <!-- Replaced placeholder with a simple logo placeholder, can upload any image -->
+                        <img src="https://via.placeholder.com/50x50/b46a3c/ffffff?text=L" alt="Brand Logo" class="logo-img img-content">
+                    </div>
+                    <div class="brand" data-editable="true">STUFF<span>ITT</span></div>
+                </div>
+                
+                <div class="nav-right">
+                    <nav class="nav-links">
+                        <a href="#menu" class="nav-item" data-editable="true">Menu</a>
+                        <a href="#about" class="nav-item" data-editable="true">About</a>
+                    </nav>
+                    <a href="#contact" class="nav-btn" data-editable="true">Order Now</a>
+                </div>
+            </header>
+        </div>
+
+        <!-- Hero Section -->
+        <section class="selectable-section" style="padding-top: 20px;">
+            <div class="container hero">
+                <div class="hero-content">
+                    <h1 data-editable="true">Handcrafted Burgers, Fries & More</h1>
+                    <p data-editable="true">Stuff It. Snap It. Share It. Experience the premium café vibe with flavours that speak to your soul.</p>
+                    <div class="btn-group">
+                        <a href="#menu" class="nav-btn" data-editable="true">View Menu</a>
+                        <a href="#contact" class="btn-outline" data-editable="true">Contact Us</a>
+                    </div>
+                </div>
+                <div class="hero-img editable-img-wrapper">
+                    <img src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80" alt="Hero Burger" class="img-content">
+                </div>
+            </div>
+        </section>
+
+        <!-- Menu Section -->
+        <section id="menu" class="selectable-section">
+            <div class="container">
+                <div class="section-header">
+                    <span class="tagline" data-editable="true">Our Menu</span>
+                    <h2 class="section-title" data-editable="true">Taste The Craving</h2>
+                </div>
+
+                <!-- Sliders -->
+                <div class="menu-category selectable-section">
+                    <h3 class="category-title" data-editable="true">Sliders (Set of 3)</h3>
+                    <div class="grid">
+                        <!-- Item 1 -->
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper">
+                                <img src="https://images.unsplash.com/photo-1525059696034-4967a8e1dca2?w=500" class="card-img img-content">
+                            </div>
+                            <div class="card-body">
+                                <div class="card-title">
+                                    <span data-editable="true">Crispy Chicken</span>
+                                    <span class="price" data-editable="true">₹180</span>
+                                </div>
+                                <p class="card-desc" data-editable="true">Crunchy chicken sliders with spicy mayo.</p>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                         <!-- Item 2 -->
+                         <div class="card selectable-item">
+                            <div class="editable-img-wrapper">
+                                <img src="https://images.unsplash.com/photo-1596662951482-0c4ba74a6df6?w=500" class="card-img img-content">
+                            </div>
+                            <div class="card-body">
+                                <div class="card-title">
+                                    <span data-editable="true">Tandoori Paneer</span>
+                                    <span class="price" data-editable="true">₹160</span>
+                                </div>
+                                <p class="card-desc" data-editable="true">Grilled paneer with indian spices.</p>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                         <!-- Item 3 -->
+                         <div class="card selectable-item">
+                            <div class="editable-img-wrapper">
+                                <img src="https://images.unsplash.com/photo-1619250907733-9f6f135c6789?w=500" class="card-img img-content">
+                            </div>
+                            <div class="card-body">
+                                <div class="card-title">
+                                    <span data-editable="true">Spicy Aloo Tikki</span>
+                                    <span class="price" data-editable="true">₹130</span>
+                                </div>
+                                <p class="card-desc" data-editable="true">Classic potato patty sliders.</p>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Fries -->
+                <div class="menu-category selectable-section">
+                    <h3 class="category-title" data-editable="true">Fries</h3>
+                    <div class="grid">
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1630384060421-a4323ce5663e?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Classic Fries</span><span class="price" data-editable="true">₹60</span></div>
+                                <p class="card-desc" data-editable="true">Salted golden fries.</p>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1585109649139-366815a0d713?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Peri Peri</span><span class="price" data-editable="true">₹70</span></div>
+                                <p class="card-desc" data-editable="true">Spicy masala dust.</p>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1585821453478-b434b138d287?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Loaded Fries</span><span class="price" data-editable="true">₹90</span></div>
+                                <p class="card-desc" data-editable="true">Cheese, jalapenos & sauce.</p>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1628269129327-835938e839a1?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Special Crunch</span><span class="price" data-editable="true">₹160</span></div>
+                                <p class="card-desc" data-editable="true">Our signature crispy fries.</p>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Veg Burgers -->
+                <div class="menu-category selectable-section">
+                    <h3 class="category-title" data-editable="true">Veg Burgers</h3>
+                    <div class="grid">
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1550547660-d9450f859349?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Aloo Tikki</span><span class="price" data-editable="true">₹40</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Spicy Tadka</span><span class="price" data-editable="true">₹50</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1572802419224-296b0aeee0d9?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Tandoori Paneer</span><span class="price" data-editable="true">₹60</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1561758033-d8f19662cb23?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Mac Cheese</span><span class="price" data-editable="true">₹60</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Non Veg Burgers -->
+                <div class="menu-category selectable-section">
+                    <h3 class="category-title" data-editable="true">Non-Veg Burgers</h3>
+                    <div class="grid">
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1606754702335-9c88064913f4?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Chicken Crunch</span><span class="price" data-editable="true">₹80</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1615297710514-068038f5f531?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Spicy Cheese</span><span class="price" data-editable="true">₹100</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1594212699903-ec8a3eca50f5?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">American Chicken</span><span class="price" data-editable="true">₹120</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Double Decker</span><span class="price" data-editable="true">₹180</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                 <!-- Pizza & Pasta -->
+                 <div class="menu-category selectable-section">
+                    <h3 class="category-title" data-editable="true">Pizza & Pasta</h3>
+                    <div class="grid">
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">White Pasta</span><span class="price" data-editable="true">₹80+</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1579631542720-3a87824fff86?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Red Chicken Pasta</span><span class="price" data-editable="true">₹120+</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Classic Pizza</span><span class="price" data-editable="true">₹70+</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Chicken Tikka Pizza</span><span class="price" data-editable="true">₹160+</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                 <!-- Waffles & Shakes -->
+                 <div class="menu-category selectable-section">
+                    <h3 class="category-title" data-editable="true">Desserts & Brews</h3>
+                    <div class="grid">
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1562376552-0d160a2f238d?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Choco Waffle</span><span class="price" data-editable="true">₹160</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">KitKat Shake</span><span class="price" data-editable="true">₹80</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                        <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1541167760496-1628856ab772?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Cappuccino</span><span class="price" data-editable="true">₹80</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                         <div class="card selectable-item">
+                            <div class="editable-img-wrapper"><img src="https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=500" class="card-img img-content"></div>
+                            <div class="card-body">
+                                <div class="card-title"><span data-editable="true">Chilled Coffee</span><span class="price" data-editable="true">₹70</span></div>
+                                <button class="add-btn">Add to Cart</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Gallery -->
+        <section class="selectable-section">
+            <div class="container">
+                <div class="section-header">
+                    <span class="tagline" data-editable="true">Follow Us</span>
+                    <h2 class="section-title" data-editable="true">#StuffittMoments</h2>
+                </div>
+                <div class="gallery-grid">
+                    <div class="gallery-item"><img src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=500" class="img-content"></div>
+                    <div class="gallery-item"><img src="https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=500" class="img-content"></div>
+                    <div class="gallery-item"><img src="https://images.unsplash.com/photo-1552566626-52f8b828add9?w=500" class="img-content"></div>
+                    <div class="gallery-item"><img src="https://images.unsplash.com/photo-1559339352-11d035aa65de?w=500" class="img-content"></div>
+                    <div class="gallery-item"><img src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500" class="img-content"></div>
+                    <div class="gallery-item"><img src="https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=500" class="img-content"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- About -->
+        <section class="selectable-section" id="about">
+            <div class="container">
+                <div class="about-box">
+                    <span class="tagline" data-editable="true">Our Story</span>
+                    <h2 style="margin-bottom: 20px;" data-editable="true">Handcrafted with Love</h2>
+                    <p style="font-size: 18px; color: #666;" data-editable="true">
+                        Welcome to STUFFITT! We believe food is not just eating, it's an emotion. 
+                        Har bite mein magic hai, aur har sip mein freshness. We started this with a simple dream: 
+                        to serve the best quality burgers and fries in town. Come, sit, and share a story with us.
+                    </p>
+                    <div class="owners-line" data-editable="true">By Saima & Akram</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Contact -->
+        <section id="contact" class="selectable-section">
+            <div class="container">
+                <div class="contact-wrapper">
+                    <div class="contact-info">
+                        <h3 data-editable="true">Get In Touch</h3>
+                        
+                        <div class="info-item">
+                            <div class="info-icon"><i class="fas fa-map-marker-alt"></i></div>
+                            <div data-editable="true">Shop 101, Food Street, Near City Center, Your City - 400001</div>
+                        </div>
+                        
+                        <div class="info-item">
+                            <div class="info-icon"><i class="fas fa-phone"></i></div>
+                            <div data-editable="true">+91 98765 43210</div>
+                        </div>
+
+                        <div class="info-item">
+                            <div class="info-icon"><i class="fab fa-whatsapp"></i></div>
+                            <div data-editable="true">+91 98765 43210</div>
+                        </div>
+
+                        <a href="#" class="nav-btn" style="background:#25D366; border-radius: 8px; margin-top: 20px; display:inline-block;" data-editable="true">Chat on WhatsApp</a>
+                    </div>
+                    
+                    <div class="contact-form">
+                        <h3 data-editable="true">Send a Message</h3>
+                        <form onsubmit="event.preventDefault(); alert('Message sent! (Demo only)');">
+                            <div class="form-group">
+                                <input type="text" class="form-control" placeholder="Your Name">
+                            </div>
+                            <div class="form-group">
+                                <input type="tel" class="form-control" placeholder="Phone Number">
+                            </div>
+                            <div class="form-group">
+                                <textarea rows="4" class="form-control" placeholder="Your Message"></textarea>
+                            </div>
+                            <button class="nav-btn" style="width:100%; border:none; cursor:pointer;">Send Message</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <footer>
+            <!-- Logo removed from here -->
+            <div class="footer-logo">STUFF<span>ITT</span></div>
+            <div class="socials">
+                <a href="#" class="social-link"><i class="fab fa-instagram"></i></a>
+                <a href="#" class="social-link"><i class="fab fa-facebook-f"></i></a>
+                <a href="#" class="social-link"><i class="fab fa-twitter"></i></a>
+                <!-- ADMIN LOGIN ICON -->
+                <!-- Changed to 'a' tag for better click behavior -->
+                <a href="javascript:void(0)" onclick="openLogin()" class="social-link" title="Edit Website">
+                    <i class="fas fa-lock"></i>
+                </a>
+            </div>
+            <p data-editable="true">© 2025 STUFFITT. All Rights Reserved.</p>
+        </footer>
+
+    </main>
+
+    <!-- Hidden file input for image upload -->
+    <input type="file" id="file-upload" accept="image/*" style="display: none;">
+
+    <script>
+        // --- STATE MANAGEMENT & HISTORY ---
+        let selectedElement = null;
+        let selectedImg = null;
+        let aiRefImageBase64 = null;
+        
+        // History Stack
+        let undoStack = [];
+        let redoStack = [];
+        const MAX_STACK_SIZE = 20;
+
+        // Gemini API Handler (Text & Image Gen)
+        async function callGeminiAPI(prompt, type = 'text', imgBase64 = null) {
+            // Check for stored key or prompt
+            let apiKey = localStorage.getItem("gemini_api_key");
+            if (!apiKey) {
+                apiKey = prompt("Please enter your Google Gemini API Key to use AI features (Get it free at aistudio.google.com):");
+                if (apiKey) {
+                    localStorage.setItem("gemini_api_key", apiKey);
+                } else {
+                    alert("API Key is required for AI features.");
+                    return null;
+                }
+            }
+
+            let url, payload;
+
+            if (type === 'image') {
+                if (imgBase64) {
+                    // Image-to-Image (Editing) using Gemini Flash Image Preview
+                    url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`;
+                    payload = { 
+                        contents: [{ 
+                            parts: [
+                                { text: prompt }, 
+                                { inlineData: { mimeType: "image/png", data: imgBase64 } }
+                            ] 
+                        }],
+                        generationConfig: { responseModalities: ['IMAGE'] }
+                    };
+                } else {
+                    // Text-to-Image using Imagen
+                    url = `https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=${apiKey}`;
+                    payload = {
+                        instances: [{ prompt: prompt }],
+                        parameters: { sampleCount: 1 }
+                    };
+                }
+            } else {
+                // Text generation
+                url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                payload = { contents: [{ parts: [{ text: prompt }] }] };
+            }
+
+            // Exponential backoff retry logic
+            let delay = 1000;
+            for (let i = 0; i < 5; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    if (!response.ok) throw new Error(`HTTP Error: ${response.statusText}`);
+                    
+                    const data = await response.json();
+                    
+                    if (type === 'image') {
+                        if (imgBase64) {
+                            // Gemini Vision response
+                            return data.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data || null;
+                        } else {
+                            // Imagen response
+                            return data.predictions?.[0]?.bytesBase64Encoded || null;
+                        }
+                    } else {
+                        return data.candidates?.[0]?.content?.parts?.[0]?.text || null;
+                    }
+                } catch (error) {
+                    console.error(`Attempt ${i+1} failed:`, error);
+                    if (i === 4) {
+                        alert("AI request failed. Please check your API Key and try again.");
+                        // Option to clear bad key
+                        if(confirm("Clear saved API Key?")) localStorage.removeItem("gemini_api_key");
+                        return null;
+                    }
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // AI Feature: Magic Rewrite
+        async function magicRewrite() {
+            const selection = window.getSelection();
+            let targetNode = selection.anchorNode;
+            
+            if (targetNode && targetNode.nodeType === 3) targetNode = targetNode.parentNode;
+
+            if (!targetNode || !targetNode.isContentEditable) {
+                if(selectedElement && selectedElement.getAttribute('data-editable') === "true") {
+                   targetNode = selectedElement; 
+                } else if (selectedElement) {
+                   const desc = selectedElement.querySelector('.card-desc');
+                   if(desc) targetNode = desc;
+                }
+            }
+
+            if (!targetNode || !targetNode.isContentEditable) {
+                alert("Please click on some text to rewrite first.");
+                return;
+            }
+
+            const originalText = targetNode.innerText;
+            if (!originalText || originalText.length < 3) {
+                alert("Text is too short to rewrite.");
+                return;
+            }
+
+            const btn = document.getElementById('btn-rewrite');
+            const originalBtnText = btn.innerHTML;
+            btn.innerHTML = '<div class="spinner"></div> Writing...';
+            btn.disabled = true;
+
+            const prompt = `Rewrite the following text to be more appetizing, catchy, and professional for a premium burger cafe website named STUFFITT. Keep it concise (under 20 words if it's a title, under 40 words if description). Text: "${originalText}"`;
+            
+            const newText = await callGeminiAPI(prompt, 'text');
+            
+            if (newText) {
+                saveState();
+                targetNode.innerText = newText.trim().replace(/^"|"$/g, ''); 
+            }
+
+            btn.innerHTML = originalBtnText;
+            btn.disabled = false;
+        }
+
+        // AI Feature: Auto Description
+        async function suggestDescription() {
+            if (!selectedElement || !selectedElement.classList.contains('card')) {
+                alert("Please select a Menu Item card first (Click on the image or box).");
+                return;
+            }
+
+            const titleEl = selectedElement.querySelector('.card-title span:first-child');
+            const descEl = selectedElement.querySelector('.card-desc');
+
+            if (!titleEl || !descEl) {
+                alert("Could not identify title/description in this block.");
+                return;
+            }
+
+            const dishName = titleEl.innerText;
+            
+            const btn = document.getElementById('btn-desc');
+            const originalBtnText = btn.innerHTML;
+            btn.innerHTML = '<div class="spinner"></div> Thinking...';
+            btn.disabled = true;
+
+            const prompt = `Write a short, mouth-watering, delicious description (max 12 words) for a menu item named "${dishName}". Use words like crispy, spicy, fresh, homemade. Do not use hashtags.`;
+            
+            const description = await callGeminiAPI(prompt, 'text');
+
+            if (description) {
+                saveState();
+                descEl.innerText = description.trim().replace(/^"|"$/g, '');
+            }
+
+            btn.innerHTML = originalBtnText;
+            btn.disabled = false;
+        }
+
+        // --- NEW AI IMAGE GENERATION FLOW ---
+        
+        function openImageGenModal() {
+            let promptContext = "";
+            aiRefImageBase64 = null;
+            const previewImg = document.getElementById('ref-img-preview');
+            previewImg.classList.remove('active');
+            previewImg.src = "";
+
+            if (selectedElement) {
+                let imgSource = null;
+                
+                if (selectedElement.tagName === 'IMG') {
+                    imgSource = selectedElement;
+                    promptContext = selectedElement.alt || "Delicious food";
+                } 
+                else if (selectedElement.classList.contains('card')) {
+                    imgSource = selectedElement.querySelector('img');
+                    const titleEl = selectedElement.querySelector('.card-title span:first-child');
+                    if (titleEl) promptContext = titleEl.innerText;
+                }
+                
+                if (imgSource && imgSource.src && imgSource.src.startsWith('data:image')) {
+                    previewImg.src = imgSource.src;
+                    previewImg.classList.add('active');
+                    if (imgSource.src.includes('base64,')) {
+                        aiRefImageBase64 = imgSource.src.split('base64,')[1];
+                    }
+                }
+            }
+
+            document.getElementById('ai-img-prompt').value = promptContext ? `Delicious ${promptContext}, professional food photography, 4k` : "Delicious cafe food, professional photography";
+            document.getElementById('ai-image-modal').style.display = 'flex';
+        }
+
+        function handleRefUpload(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const preview = document.getElementById('ref-img-preview');
+                    preview.src = e.target.result;
+                    preview.classList.add('active');
+                    aiRefImageBase64 = e.target.result.split('base64,')[1];
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        async function confirmGenerateImage() {
+            const prompt = document.getElementById('ai-img-prompt').value;
+            if (!prompt) {
+                alert("Please enter a description for the image.");
+                return;
+            }
+
+            let targetImg = null;
+            if (selectedElement) {
+                if (selectedElement.tagName === 'IMG') targetImg = selectedElement;
+                else if (selectedElement.querySelector('img')) targetImg = selectedElement.querySelector('img');
+            }
+
+            if (!targetImg) {
+                if(!confirm("No image selected to replace. Generate anyway?")) return;
+            }
+
+            const btn = document.getElementById('btn-start-gen');
+            const originalBtnText = btn.innerHTML;
+            btn.innerHTML = '<div class="spinner"></div> Generating...';
+            btn.disabled = true;
+
+            const resultBase64 = await callGeminiAPI(prompt, 'image', aiRefImageBase64);
+
+            if (resultBase64) {
+                saveState();
+                if (targetImg) {
+                    targetImg.src = `data:image/png;base64,${resultBase64}`;
+                }
+                closeModal('ai-image-modal');
+            }
+
+            btn.innerHTML = originalBtnText;
+            btn.disabled = false;
+        }
+
+
+        // Manual Image Upload Trigger
+        function uploadImageManual() {
+            if (!selectedElement) {
+                alert("Please select an image or section to change its background/image first.");
+                return;
+            }
+            
+            if (selectedElement.tagName === 'IMG') {
+                selectedImg = selectedElement;
+            } else if (selectedElement.querySelector('img')) {
+                selectedImg = selectedElement.querySelector('img');
+            } else {
+                alert("No image found in selection to replace.");
+                return;
+            }
+            
+            document.getElementById('file-upload').click();
+        }
+
+
+        function saveState() {
+            const html = document.getElementById('canvas').innerHTML;
+            undoStack.push(html);
+            if(undoStack.length > MAX_STACK_SIZE) undoStack.shift();
+            redoStack = [];
+        }
+
+        function undo() {
+            if(undoStack.length === 0) {
+                alert("Nothing to undo.");
+                return;
+            }
+            const current = document.getElementById('canvas').innerHTML;
+            redoStack.push(current);
+            const prev = undoStack.pop();
+            document.getElementById('canvas').innerHTML = prev;
+            selectedElement = null;
+            document.getElementById('selection-status').innerText = "No element selected";
+            attachTextListeners();
+        }
+
+        function redo() {
+            if(redoStack.length === 0) {
+                alert("Nothing to redo.");
+                return;
+            }
+            const current = document.getElementById('canvas').innerHTML;
+            undoStack.push(current);
+            const next = redoStack.pop();
+            document.getElementById('canvas').innerHTML = next;
+            selectedElement = null;
+            document.getElementById('selection-status').innerText = "No element selected";
+            attachTextListeners();
+        }
+
+        function attachTextListeners() { }
+
+        function formatText(command) {
+            document.execCommand(command, false, null);
+            saveState();
+        }
+
+        let tempState = "";
+        document.getElementById('canvas').addEventListener('focus', (e) => {
+            if(document.body.classList.contains('edit-mode') && e.target.isContentEditable) {
+                tempState = document.getElementById('canvas').innerHTML;
+            }
+        }, true);
+
+        document.getElementById('canvas').addEventListener('blur', (e) => {
+            if(document.body.classList.contains('edit-mode') && e.target.isContentEditable) {
+                const currentState = document.getElementById('canvas').innerHTML;
+                if(currentState !== tempState) {
+                    undoStack.push(tempState);
+                    if(undoStack.length > MAX_STACK_SIZE) undoStack.shift();
+                    redoStack = [];
+                }
+            }
+        }, true);
+
+
+        // --- MODAL HELPERS ---
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        // --- ADMIN LOGIN LOGIC ---
+        function openLogin() {
+            document.getElementById('login-modal').style.display = 'flex';
+            document.getElementById('admin-pass').focus();
+        }
+
+        function checkLogin() {
+            const pass = document.getElementById('admin-pass').value;
+            if (pass === "Sahilraza223311@gmail.com") {
+                closeModal('login-modal');
+                document.body.classList.add('edit-mode');
+                document.querySelectorAll('[data-editable="true"]').forEach(el => {
+                    el.contentEditable = "true";
+                });
+                
+                // Handle the floating button safely
+                const fab = document.getElementById('floating-edit-btn');
+                if (fab) {
+                    fab.style.display = 'none';
+                }
+                
+                alert("Login Successful! Editing Enabled.");
+            } else {
+                alert("Incorrect Password");
+            }
+        }
+
+        function openDeployModal() {
+            document.getElementById('deploy-modal').style.display = 'flex';
+        }
+
+        function togglePreview() {
+            const isEdit = document.body.classList.toggle('edit-mode');
+            
+            // Clear selection visuals
+            if (selectedElement) {
+                selectedElement.classList.remove('selected-element');
+                selectedElement = null;
+                const statusEl = document.getElementById('selection-status');
+                if(statusEl) statusEl.innerText = "No element selected";
+            }
+
+            // Handle FAB visibility safely
+            const fab = document.getElementById('floating-edit-btn');
+            if (fab) {
+                if (!isEdit) {
+                    fab.style.display = 'flex'; 
+                } else {
+                    fab.style.display = 'none';
+                }
+            }
+        }
+
+        // --- EVENT LISTENERS ---
+        document.getElementById('canvas').addEventListener('click', (e) => {
+            if (!document.body.classList.contains('edit-mode')) return;
+
+            if (e.target.tagName === 'IMG') {
+                if (selectedElement) selectedElement.classList.remove('selected-element');
+                selectedElement = e.target;
+                selectedElement.classList.add('selected-element');
+                document.getElementById('selection-status').innerText = "Selected: Image";
+                e.stopPropagation();
+                return;
+            }
+
+            if (e.target.classList.contains('editable-img-wrapper')) {
+                 const img = e.target.querySelector('img');
+                 if(img) {
+                    if (selectedElement) selectedElement.classList.remove('selected-element');
+                    selectedElement = img;
+                    selectedElement.classList.add('selected-element');
+                    document.getElementById('selection-status').innerText = "Selected: Image";
+                 }
+                 e.stopPropagation();
+                 return;
+            }
+
+            const target = e.target.closest('.selectable-section, .selectable-item, .nav-btn, .add-btn, .btn-outline, .social-link');
+            
+            if (target) {
+                e.preventDefault();
+                if (selectedElement) selectedElement.classList.remove('selected-element');
+                selectedElement = target;
+                selectedElement.classList.add('selected-element');
+                
+                let type = "Element";
+                if(target.classList.contains('card')) type = "Menu Item";
+                else if(target.classList.contains('selectable-section')) type = "Section";
+                else if(target.tagName === 'BUTTON' || target.classList.contains('nav-btn')) type = "Button";
+                
+                document.getElementById('selection-status').innerText = "Selected: " + type;
+            } else {
+                if (selectedElement) selectedElement.classList.remove('selected-element');
+                selectedElement = null;
+                document.getElementById('selection-status').innerText = "No element selected";
+            }
+        });
+
+        document.getElementById('file-upload').addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0] && selectedImg) {
+                saveState();
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    selectedImg.src = event.target.result;
+                }
+                reader.readAsDataURL(e.target.files[0]);
+            }
+        });
+
+        // 3. Color Pickers
+        const root = document.documentElement;
+        document.getElementById('color-primary').addEventListener('input', (e) => {
+            root.style.setProperty('--primary', e.target.value);
+        });
+        document.getElementById('color-secondary').addEventListener('input', (e) => {
+            root.style.setProperty('--secondary', e.target.value);
+        });
+        document.getElementById('color-bg').addEventListener('input', (e) => {
+            root.style.setProperty('--bg-color', e.target.value);
+        });
+
+        function changeFont(fontFamily) {
+            document.body.style.fontFamily = fontFamily;
+        }
+
+        // --- ACTIONS ---
+        function deleteSelected() {
+            if (!document.body.classList.contains('edit-mode')) return;
+            if (selectedElement) {
+                document.getElementById('delete-modal').style.display = 'flex';
+            } else {
+                alert('Please CLICK on a Section or Menu Card first to select it (It will show an orange border).');
+            }
+        }
+
+        function confirmDelete() {
+            if (selectedElement) {
+                saveState();
+                selectedElement.remove();
+                selectedElement = null;
+                document.getElementById('selection-status').innerText = "Deleted successfully.";
+                closeModal('delete-modal');
+            }
+        }
+
+        function moveUp() {
+            if (selectedElement && selectedElement.previousElementSibling) {
+                saveState();
+                selectedElement.parentNode.insertBefore(selectedElement, selectedElement.previousElementSibling);
+                selectedElement.scrollIntoView({behavior: "smooth", block: "center"});
+            }
+        }
+
+        function moveDown() {
+            if (selectedElement && selectedElement.nextElementSibling) {
+                saveState();
+                selectedElement.parentNode.insertBefore(selectedElement.nextElementSibling, selectedElement);
+                selectedElement.scrollIntoView({behavior: "smooth", block: "center"});
+            }
+        }
+
+        function addSection() {
+            saveState();
+            const main = document.querySelector('main');
+            const footer = main.querySelector('footer');
+            const newSection = document.createElement('section');
+            newSection.className = 'selectable-section';
+            newSection.innerHTML = `
+                <div class="container">
+                    <div class="section-header">
+                        <span class="tagline" contenteditable="true">New Section</span>
+                        <h2 class="section-title" contenteditable="true">Your Title Here</h2>
+                    </div>
+                    <p style="text-align:center" contenteditable="true">Add your content description here...</p>
+                </div>
+            `;
+            if(footer) {
+                main.insertBefore(newSection, footer);
+            } else {
+                main.appendChild(newSection);
+            }
+            if (selectedElement) selectedElement.classList.remove('selected-element');
+            selectedElement = newSection;
+            selectedElement.classList.add('selected-element');
+            document.getElementById('selection-status').innerText = "Selected: New Section";
+            newSection.scrollIntoView({behavior: 'smooth'});
+        }
+
+        function addMenuItem() {
+            let grid = null;
+            if (selectedElement && selectedElement.querySelector('.grid')) {
+                grid = selectedElement.querySelector('.grid');
+            } else if (selectedElement && selectedElement.closest('.grid')) {
+                grid = selectedElement.closest('.grid');
+            } else {
+                grid = document.querySelector('.grid');
+            }
+
+            if (grid) {
+                saveState();
+                const newItem = document.createElement('div');
+                newItem.className = 'card selectable-item';
+                newItem.innerHTML = `
+                    <div class="editable-img-wrapper"><img src="https://via.placeholder.com/500x300" class="card-img img-content"></div>
+                    <div class="card-body">
+                        <div class="card-title"><span contenteditable="true">New Dish</span><span class="price" contenteditable="true">₹99</span></div>
+                        <p class="card-desc" contenteditable="true">Delicious description.</p>
+                        <button class="add-btn">Add to Cart</button>
+                    </div>
+                `;
+                grid.prepend(newItem);
+                if (selectedElement) selectedElement.classList.remove('selected-element');
+                selectedElement = newItem;
+                selectedElement.classList.add('selected-element');
+                document.getElementById('selection-status').innerText = "Selected: New Menu Item";
+                newItem.scrollIntoView({behavior: 'smooth'});
+            } else {
+                alert("Please select a Menu Category section first.");
+            }
+        }
+
+        // --- EXPORT FUNCTIONALITY ---
+        function exportWebsite() {
+            const zip = new JSZip();
+            const clone = document.documentElement.cloneNode(true);
+            const body = clone.querySelector('body');
+            body.classList.remove('edit-mode', 'preview-mode');
+            body.style.padding = '0';
+            clone.querySelectorAll('.editor-ui, #mobile-bar, .modal-overlay, #floating-edit-btn').forEach(el => el.remove());
+            const editables = clone.querySelectorAll('[contenteditable]');
+            editables.forEach(el => el.removeAttribute('contenteditable'));
+            const selectables = clone.querySelectorAll('.selected-element');
+            selectables.forEach(el => el.classList.remove('selected-element'));
+
+            const styleTag = document.createElement('style');
+            const computed = getComputedStyle(root);
+            styleTag.textContent = `
+                :root {
+                    --primary: ${computed.getPropertyValue('--primary')};
+                    --secondary: ${computed.getPropertyValue('--secondary')};
+                    --bg-color: ${computed.getPropertyValue('--bg-color')};
+                    --font-main: ${getComputedStyle(document.body).fontFamily};
+                }
+            `;
+            clone.querySelector('head').appendChild(styleTag);
+
+            const finalHTML = `<!DOCTYPE html>\n` + clone.outerHTML;
+            zip.file("index.html", finalHTML);
+            
+            const readmeContent = `# STUFFITT Website
+
+This is a static website generated by STUFFITT Builder.
+
+## How to Deploy to Hostinger via GitHub
+
+1. **Create a Repository** on GitHub.
+2. **Upload** the \`index.html\` file from this zip to your repository.
+3. **Log in to Hostinger** and go to your Website Dashboard.
+4. Go to **Advanced > Git Deployment**.
+5. Paste your Repository URL (e.g., \`https://github.com/username/repo-name.git\`).
+6. Branch: \`main\`.
+7. Click **Deploy**.
+
+Your changes will be live! anytime you update \`index.html\` on GitHub, just click "Deploy" again in Hostinger.`;
+
+            zip.file("README.md", readmeContent);
+
+            zip.generateAsync({type:"blob"}).then(function(content) {
+                saveAs(content, "STUFFITT_Website.zip");
+            });
+        }
+
+        // Add to Cart Interaction
+        document.addEventListener('click', function(e) {
+            if(e.target.classList.contains('add-btn')) {
+                alert("Item added to cart!");
+            }
+        });
+
+        document.addEventListener('paste', function (e) {
+            if (e.target.isContentEditable) {
+                e.preventDefault();
+                const text = (e.clipboardData || window.clipboardData).getData('text');
+                document.execCommand('insertText', false, text);
+            }
+        });
+    </script>
+</body>
+</html>
